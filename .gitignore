@@ -1,0 +1,45 @@
+# Build & packaging outputs
+build/
+out/
+dist/
+artifacts/
+obj/
+*.o
+*.d
+*.a
+*.elf
+*.oelf
+*.self
+*.pkg
+*.gp4
+*.sfo
+eboot.bin
+sce_module/
+
+# Upstream OpenTyrian local build outputs
+opentyrian/obj/
+opentyrian/opentyrian
+opentyrian/opentyrian.exe
+opentyrian/src/*.gch
+
+# Game data & user saves/configs (keep out of git)
+data/
+opentyrian/data/
+opentyrian.cfg
+tyrian.cfg
+tyrian.sav
+*.sav
+
+# Emulator / test / Python artifacts
+__pycache__/
+.pytest_cache/
+pytest-of-*/
+*.log
+
+# Editor & OS detritus
+*~
+*.swp
+*.swo
+.DS_Store
+.vscode/
+.idea/
