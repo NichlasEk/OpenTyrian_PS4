@@ -123,16 +123,6 @@ int SDL_PushEvent(SDL_Event *event) {
 	return 1;
 }
 
-static void push_key_event(SDL_Scancode sc, SDL_Keycode sym, int down) {
-	SDL_Event ev;
-	memset(&ev, 0, sizeof(ev));
-	ev.type = down ? SDL_KEYDOWN : SDL_KEYUP;
-	ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
-	ev.key.keysym.scancode = sc;
-	ev.key.keysym.sym = sym;
-	SDL_PushEvent(&ev);
-}
-
 /* ---- scePad DualShock 4 ---- */
 
 int orbis_pad_init(void) {
@@ -166,7 +156,7 @@ void orbis_pad_quit(void) {
 	g_pad_inited = 0;
 }
 
-static void poll_pad_and_synthesize_keys(void) {
+static void poll_pad_state(void) {
 	if (!g_pad_inited)
 		orbis_pad_init();
 	if (g_pad.handle < 0)
@@ -177,60 +167,10 @@ static void poll_pad_and_synthesize_keys(void) {
 	if (scePadReadState(g_pad.handle, &d) < 0)
 		return;
 	g_pad.data = d;
-
-	/* Build synthetic key bitmask from DS4 buttons + left stick */
-	enum {
-		K_UP     = 1u << 0,
-		K_DOWN   = 1u << 1,
-		K_LEFT   = 1u << 2,
-		K_RIGHT  = 1u << 3,
-		K_RETURN = 1u << 4,
-		K_SPACE  = 1u << 5,
-		K_ESC    = 1u << 6,
-		K_LCTRL  = 1u << 7,
-		K_LALT   = 1u << 8,
-		K_PAUSE  = 1u << 9,
-	};
-
-	uint32_t mask = 0;
-	uint32_t b = d.buttons;
-	if ((b & ORBIS_PAD_BUTTON_UP) || d.leftStick.y < 64) mask |= K_UP;
-	if ((b & ORBIS_PAD_BUTTON_DOWN) || d.leftStick.y > 192) mask |= K_DOWN;
-	if ((b & ORBIS_PAD_BUTTON_LEFT) || d.leftStick.x < 64) mask |= K_LEFT;
-	if ((b & ORBIS_PAD_BUTTON_RIGHT) || d.leftStick.x > 192) mask |= K_RIGHT;
-	if (b & (ORBIS_PAD_BUTTON_CROSS | ORBIS_PAD_BUTTON_TRIANGLE)) mask |= K_RETURN;
-	if ((b & (ORBIS_PAD_BUTTON_SQUARE | ORBIS_PAD_BUTTON_R2)) || d.analogButtons.r2 > 64) mask |= K_SPACE;
-	if (b & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_OPTIONS)) mask |= K_ESC;
-	if (b & ORBIS_PAD_BUTTON_L1) mask |= K_LCTRL;
-	if (b & ORBIS_PAD_BUTTON_R1) mask |= K_LALT;
-	if (b & ORBIS_PAD_BUTTON_TOUCH_PAD) mask |= K_PAUSE;
-
-	static const struct { uint32_t bit; SDL_Scancode sc; SDL_Keycode sym; } map[] = {
-		{ K_UP,     SDL_SCANCODE_UP,     SDLK_UP     },
-		{ K_DOWN,   SDL_SCANCODE_DOWN,   SDLK_DOWN   },
-		{ K_LEFT,   SDL_SCANCODE_LEFT,   SDLK_LEFT   },
-		{ K_RIGHT,  SDL_SCANCODE_RIGHT,  SDLK_RIGHT  },
-		{ K_RETURN, SDL_SCANCODE_RETURN, SDLK_RETURN },
-		{ K_SPACE,  SDL_SCANCODE_SPACE,  SDLK_SPACE  },
-		{ K_ESC,    SDL_SCANCODE_ESCAPE, SDLK_ESCAPE },
-		{ K_LCTRL,  SDL_SCANCODE_LCTRL,  SDLK_LCTRL  },
-		{ K_LALT,   SDL_SCANCODE_LALT,   SDLK_LALT   },
-		{ K_PAUSE,  SDL_SCANCODE_P,      SDLK_p      },
-	};
-
-	uint32_t changed = mask ^ g_pad.prev_synth_mask;
-	if (changed) {
-		for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); ++i) {
-			if (changed & map[i].bit) {
-				push_key_event(map[i].sc, map[i].sym, (mask & map[i].bit) != 0);
-			}
-		}
-		g_pad.prev_synth_mask = mask;
-	}
 }
 
 int SDL_PollEvent(SDL_Event *event) {
-	poll_pad_and_synthesize_keys();
+	poll_pad_state();
 	if (g_ev_count == 0)
 		return 0;
 	if (event)
@@ -262,12 +202,12 @@ const char *SDL_JoystickName(SDL_Joystick *joystick) {
 	return "DualShock 4";
 }
 int SDL_JoystickNumAxes(SDL_Joystick *joystick) { (void)joystick; return 2; }
-int SDL_JoystickNumButtons(SDL_Joystick *joystick) { (void)joystick; return 10; }
+int SDL_JoystickNumButtons(SDL_Joystick *joystick) { (void)joystick; return 6; }
 int SDL_JoystickNumHats(SDL_Joystick *joystick) { (void)joystick; return 1; }
 int SDL_JoystickEventState(int state) { return state; }
 
 void SDL_JoystickUpdate(void) {
-	poll_pad_and_synthesize_keys();
+	poll_pad_state();
 }
 
 Sint16 SDL_JoystickGetAxis(SDL_Joystick *joystick, int axis) {
@@ -281,21 +221,26 @@ Sint16 SDL_JoystickGetAxis(SDL_Joystick *joystick, int axis) {
 	return (Sint16)scaled;
 }
 
+/* OpenTyrian default joystick button slots (joystick.c:assignment_names):
+ * 0 = fire / menu confirm
+ * 1 = change fire / menu cancel
+ * 2 = left sidekick
+ * 3 = right sidekick
+ * 4 = in-game menu
+ * 5 = pause */
 Uint8 SDL_JoystickGetButton(SDL_Joystick *joystick, int button) {
 	if (!joystick)
 		return 0;
 	uint32_t b = joystick->data.buttons;
 	switch (button) {
-		case 0: return (b & ORBIS_PAD_BUTTON_CROSS) ? 1 : 0;
-		case 1: return (b & ORBIS_PAD_BUTTON_CIRCLE) ? 1 : 0;
-		case 2: return (b & ORBIS_PAD_BUTTON_SQUARE) ? 1 : 0;
-		case 3: return (b & ORBIS_PAD_BUTTON_TRIANGLE) ? 1 : 0;
-		case 4: return (b & ORBIS_PAD_BUTTON_L1) ? 1 : 0;
-		case 5: return (b & ORBIS_PAD_BUTTON_R1) ? 1 : 0;
-		case 6: return ((b & ORBIS_PAD_BUTTON_L2) || joystick->data.analogButtons.l2 > 64) ? 1 : 0;
-		case 7: return ((b & ORBIS_PAD_BUTTON_R2) || joystick->data.analogButtons.r2 > 64) ? 1 : 0;
-		case 8: return (b & ORBIS_PAD_BUTTON_OPTIONS) ? 1 : 0;
-		case 9: return (b & ORBIS_PAD_BUTTON_TOUCH_PAD) ? 1 : 0;
+		case 0: return ((b & (ORBIS_PAD_BUTTON_CROSS | ORBIS_PAD_BUTTON_SQUARE | ORBIS_PAD_BUTTON_R2)) ||
+		                joystick->data.analogButtons.r2 > 64) ? 1 : 0;
+		case 1: return (b & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_TRIANGLE)) ? 1 : 0;
+		case 2: return ((b & (ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_L2)) ||
+		                joystick->data.analogButtons.l2 > 64) ? 1 : 0;
+		case 3: return (b & ORBIS_PAD_BUTTON_R1) ? 1 : 0;
+		case 4: return (b & ORBIS_PAD_BUTTON_OPTIONS) ? 1 : 0;
+		case 5: return (b & ORBIS_PAD_BUTTON_TOUCH_PAD) ? 1 : 0;
 		default: return 0;
 	}
 }

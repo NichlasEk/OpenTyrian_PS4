@@ -334,7 +334,14 @@ void SDL_GetWindowSize(SDL_Window *window, int *w, int *h) {
 void SDL_SetWindowSize(SDL_Window *window, int w, int h) { (void)window; (void)w; (void)h; }
 void SDL_SetWindowPosition(SDL_Window *window, int x, int y) { (void)window; (void)x; (void)y; }
 int SDL_SetWindowFullscreen(SDL_Window *window, Uint32 flags) { (void)window; (void)flags; return 0; }
-void SDL_ShowWindow(SDL_Window *window) { (void)window; }
+void SDL_ShowWindow(SDL_Window *window) {
+	(void)window;
+	SDL_Event ev;
+	memset(&ev, 0, sizeof(ev));
+	ev.type = SDL_WINDOWEVENT;
+	ev.window.event = SDL_WINDOWEVENT_FOCUS_GAINED;
+	SDL_PushEvent(&ev);
+}
 
 SDL_Renderer *SDL_CreateRenderer(SDL_Window *window, int index, Uint32 flags) {
 	(void)index; (void)flags;
