@@ -27,7 +27,6 @@ cflags=(
   -Wextra
   -Wno-missing-field-initializers
   -Wno-unused-parameter
-  -Wno-format-truncation
 )
 
 tyrian_defs=(
@@ -43,15 +42,22 @@ ps4_defs=(
   -D__ORBIS__
 )
 
-echo "==> Compiling OpenTyrian C99 sources..."
-tyrian_objs=()
-for src in "$root"/opentyrian/src/*.c; do
-  name=$(basename "$src" .c)
-  o="$obj/tyrian/$name.o"
-  tyrian_objs+=("$o")
-  if [[ ! -f "$o" || "$src" -nt "$o" ]]; then
-    clang "${cflags[@]}" "${tyrian_defs[@]}" -I"$root/opentyrian/src" -c "$src" -o "$o"
-  fi
+# Resolve each engine's internal references before linking the shared Orbis
+# backend. The forks export hundreds of identically named functions and globals.
+engine_objs=()
+for engine in opentyrian opentyrian2000; do
+  sources="$root/$engine/src"
+  [[ -f "$sources/opentyr.c" ]] || { echo "Initialize the $engine source tree (git submodule update --init)" >&2; exit 1; }
+  mkdir -p "$obj/$engine"
+  objects=()
+  for src in "$sources"/*.c; do
+    o="$obj/$engine/$(basename "$src" .c).o"
+    clang "${cflags[@]}" "${tyrian_defs[@]}" -Dmain="${engine}_main" -I"$sources" -c "$src" -o "$o"
+    objects+=("$o")
+  done
+  ld.lld -r "${objects[@]}" -o "$obj/$engine.all.o"
+  llvm-objcopy --keep-global-symbol="${engine}_main" "$obj/$engine.all.o" "$obj/$engine.o"
+  engine_objs+=("$obj/$engine.o")
 done
 
 echo "==> Compiling native Orbis PS4 backend..."
@@ -66,7 +72,6 @@ done
 echo "==> Linking OpenTyrian PS4 ELF (native Orbis, no libSDL2)..."
 ld.lld -m elf_x86_64 -pie -T "$root/ps4/link.x" --eh-frame-hdr \
   -L"$sdk/lib" \
-  --wrap=main \
   --wrap=_exit \
   --wrap=clock_gettime \
   --wrap=malloc \
@@ -74,7 +79,7 @@ ld.lld -m elf_x86_64 -pie -T "$root/ps4/link.x" --eh-frame-hdr \
   --wrap=realloc \
   --wrap=free \
   "$sdk/lib/crt1.o" \
-  "${tyrian_objs[@]}" \
+  "${engine_objs[@]}" \
   "${ps4_objs[@]}" \
   -lc -lm -lkernel \
   -lSceVideoOut -lSceAudioOut -lScePad -lSceUserService -lSceSysmodule -lSceSystemService \

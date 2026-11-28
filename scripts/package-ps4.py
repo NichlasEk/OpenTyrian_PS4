@@ -3,7 +3,8 @@
 
 By default, builds a runtime-only PKG without game data (expects Tyrian 2.1
 data in /data/opentyrian/ or /mnt/usb0/opentyrian/). Pass --with-data <dir>
-for the public all-in-one PKG bundling Tyrian 2.1 data in /app0/data/.
+to include Tyrian 2.1 in /app0/data/. For a personal dual-game package,
+also pass --with-data-2000 to include Tyrian 2000 in /app0/data2000/.
 """
 import argparse
 import hashlib
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get("OO_PS4_TOOLCHAIN", "/opt/openorbis/OpenOrbis/PS4Toolchain"))
 TITLE_ID = "OTYR00001"
 CONTENT_ID = "IV0000-OTYR00001_00-OPENTYRIANPS4001"
-APP_VER = "0.02"
+APP_VER = "0.03"
 TOOL = SDK / "bin/linux/PkgTool.Core"
 
 ALLOWED_IMPORTS = {
@@ -69,7 +70,10 @@ def main():
         default=None,
         help="Optional directory containing Tyrian 2.1 data files (e.g. opentyrian/data) to bundle in /app0/data",
     )
+    parser.add_argument("--with-data-2000", type=Path, help="Tyrian 2000 data for a local dual-game package")
     args = parser.parse_args()
+    if args.with_data_2000 and not args.with_data:
+        parser.error("--with-data-2000 requires --with-data for the dual-game package")
 
     elf = ROOT / "out/ps4/opentyrian.elf"
     if not elf.is_file():
@@ -116,22 +120,27 @@ def main():
 
         shutil.copyfile(ROOT / "ps4/assets/icon0.png", stage / "sce_sys/icon0.png")
         shutil.copyfile(ROOT / "opentyrian/COPYING", stage / "licenses/OpenTyrian-GPLv2.txt")
+        shutil.copyfile(ROOT / "licenses/README.md", stage / "licenses/Third-party-notices.txt")
         for notice in sorted((ROOT / "licenses").glob("*.txt")):
             if notice.name != "Tyrian.txt" or args.with_data is not None:
                 shutil.copyfile(notice, stage / "licenses" / notice.name)
 
-        data_included = False
-        if args.with_data is not None:
-            data_src = args.with_data.resolve()
-            (stage / "data").mkdir()
-            manifest = ROOT / "scripts/tyrian21.sha256"
-            for line in manifest.read_text().splitlines():
+        data_included = args.with_data is not None
+        data_dirs = []
+        for source_dir, folder, hashes in (
+            (args.with_data, "data", "tyrian21.sha256"),
+            (args.with_data_2000, "data2000", "tyrian2000.sha256"),
+        ):
+            if source_dir is None:
+                continue
+            data_dirs.append(folder)
+            (stage / folder).mkdir()
+            for line in (ROOT / "scripts" / hashes).read_text().splitlines():
                 digest, name = line.split("  ", 1)
-                source = data_src / name
+                source = source_dir / name
                 if not source.is_file() or sha256_file(source) != digest:
-                    raise SystemExit(f"Missing or modified Tyrian 2.1 release file: {name}")
-                shutil.copyfile(source, stage / "data" / name)
-            data_included = True
+                    raise SystemExit(f"Missing or modified {folder} file: {name}")
+                shutil.copyfile(source, stage / folder / name)
 
         sfo = stage / "sce_sys/param.sfo"
         run(env, TOOL, "sfo_new", sfo)
@@ -151,8 +160,7 @@ def main():
             run(env, TOOL, "sfo_setentry", sfo, key, "--type", kind, "--maxsize", size, "--value", val)
 
         dirs_to_pack = ["sce_sys", "sce_module", "licenses"]
-        if data_included:
-            dirs_to_pack.append("data")
+        dirs_to_pack.extend(data_dirs)
         files = ["eboot.bin"] + [
             str(p.relative_to(stage))
             for d in dirs_to_pack
@@ -212,6 +220,8 @@ def main():
                 raise RuntimeError(f"Extracted payload mismatch: {name}")
 
         suffix = "" if data_included else "-runtime"
+        if args.with_data_2000:
+            suffix = "-dual-local"
         final_pkg = dist / f"OpenTyrian-PS4-{APP_VER}{suffix}.pkg"
         shutil.copyfile(built_pkg, final_pkg)
 
@@ -220,6 +230,7 @@ def main():
             "content_id": CONTENT_ID,
             "app_ver": APP_VER,
             "data_included": data_included,
+            "game_data_dirs": data_dirs,
             "payload_readback_verified": True,
             "elf_sha256": sha256_file(elf),
             "pkg_sha256": sha256_file(final_pkg),

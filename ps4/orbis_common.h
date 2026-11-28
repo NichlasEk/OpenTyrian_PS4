@@ -11,6 +11,8 @@ extern FILE *g_orbis_log;
 void orbis_log(const char *fmt, ...);
 void orbis_set_error(const char *msg);
 
+int orbis_choose_game(const char **data);
+
 int orbis_video_init(void);
 void orbis_video_quit(void);
 

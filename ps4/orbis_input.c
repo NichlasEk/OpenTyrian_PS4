@@ -308,3 +308,8 @@ SDL_Scancode SDL_GetScancodeFromName(const char *name) {
 	}
 	return SDL_SCANCODE_UNKNOWN;
 }
+
+/* The console uses a gamepad and has no active keyboard modifiers. */
+SDL_Keymod SDL_GetModState(void) {
+	return KMOD_NONE;
+}

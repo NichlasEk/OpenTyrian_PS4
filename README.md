@@ -6,7 +6,16 @@ Fly Trent Hawkins’ ship through Tyrian in this native PlayStation 4 port of th
 
 ## Install and play
 
-Install **OpenTyrian-PS4-0.02.pkg** on a homebrew-enabled PS4. It includes the Tyrian 2.1 game data for all four episodes. Launch **OpenTyrian** and press **Cross** to select **Start New Game**. [Download the all-in-one PKG](https://github.com/NichlasEk/OpenTyrian_PS4/releases/download/v0.02/OpenTyrian-PS4-0.02.pkg)
+Install **OpenTyrian-PS4-0.03.pkg** on a homebrew-enabled PS4. It includes Tyrian 2.1 and Tyrian 2000 with their game data, including the fifth episode in Tyrian 2000. At startup, choose a game with **Up/Down** and press **Cross**. This package has been confirmed working on a physical PS4. [Download the all-in-one PKG](https://github.com/NichlasEk/OpenTyrian_PS4/releases/download/v0.03/OpenTyrian-PS4-0.03.pkg)
+
+For the separate-data edition, install **OpenTyrian-PS4-0.03-runtime.pkg**. Copy the lowercase files from the matching game release into the directory below. Use **Up/Down** or the left stick to choose **Tyrian 2.1** or **Tyrian 2000** at startup and press **Cross**. If the menu asks for data, copy the files and press Cross again.
+
+| Game | Internal storage | USB storage |
+| --- | --- | --- |
+| Tyrian 2.1 | `/data/opentyrian/data/` | `/mnt/usb0/opentyrian/data/` |
+| Tyrian 2000 | `/data/opentyrian2000/data/` | `/mnt/usb0/opentyrian2000/data/` |
+
+Version 0.03 uses the same PS4 title ID as 0.02. If you switch from the 0.02 all-in-one package to the separate-data edition, place your own 2.1 files in the directory above when upgrading. Each engine keeps saves and settings under its own directory in `/data/`. Existing 2.1 saves keep their original location.
 
 ![Tyrian title screen](docs/screenshots/title.png)
 
@@ -17,6 +26,7 @@ All three screenshots were captured from the PS4 build running in shadPS4.
 ## Repository Layout
 
 - `opentyrian/` — Vendored upstream OpenTyrian C99 source tree.
+- `opentyrian2000/` — OpenTyrian2000 engine, pinned as a Git submodule.
 - `ps4/` — Native OpenOrbis platform layer:
   - `startup.c`, `libc_threading.h`, `link.x` — PS4 bootstrap, musl allocator locking, FreeBSD `CLOCK_MONOTONIC` wrapper, data path discovery, and OpenOrbis linker script.
   - `orbis_video.c` — Triple-buffered 1280×720 `BGRA8888` scanout via `sceVideoOut`.
@@ -35,29 +45,17 @@ All three screenshots were captured from the PS4 build running in shadPS4.
 
 ## Build, Test & Package
 
-Place the lowercase Tyrian 2.1 files in `opentyrian/data/` before building. The packager checks each bundled file against the data shipped in the upstream release. [Upstream release](https://github.com/opentyrian/opentyrian/releases/tag/v2.1.20260913)
+Initialize the second engine and build the runtime package:
 
 ```bash
-# 1. Compile OpenTyrian + native Orbis backend -> out/ps4/app/eboot.bin
+git submodule update --init
 bash scripts/build-ps4.sh
-
-# 2. Test locally with Tyrian 2.1 files in opentyrian/data/ before building
-SHADPS4_BIN=/path/to/shadps4 bash scripts/run-shadps4.sh
-
-# 3. Build and verify dist/OpenTyrian-PS4-0.02.pkg
-python3 scripts/package-ps4.py --with-data opentyrian/data
+python3 scripts/package-ps4.py
 ```
 
-## Game Data & Saves
+For a private all-in-one build, pass `--with-data opentyrian/data --with-data-2000 /path/to/tyrian2000` to the packager. Both original file sets are checked against their manifests. The output filename ends in `-dual-local.pkg`.
 
-Tyrian 2.1 data files are not committed to git. On PS4, OpenTyrian searches for `tyrian1.lvl` in:
-1. `/app0/data`
-2. `/data/opentyrian/data`
-3. `/data/opentyrian`
-4. `/mnt/usb0/opentyrian/data`
-5. `/mnt/usb0/opentyrian`
-
-Config and save files (`opentyrian.cfg`, `tyrian.cfg`, `tyrian.sav`) are stored in `/data/opentyrian/`.
+By default the packager writes and verifies `dist/OpenTyrian-PS4-0.03-runtime.pkg`. The launcher also recognizes existing layouts with files directly inside the game's directory on internal or USB storage. To test both versions in shadPS4, use the corresponding directories under the emulator profile's `shadPS4/data/` and launch with `bash scripts/run-shadps4.sh`.
 
 ## DualShock 4 Controls
 
@@ -75,4 +73,4 @@ Config and save files (`opentyrian.cfg`, `tyrian.cfg`, `tyrian.sav`) are stored 
 
 OpenTyrian and the PS4 port use the GNU General Public License, version 2 or later. Individual source files retain their own notices, including the DOSBox OPL emulator (LGPL-2.1-or-later) and the Mersenne Twister generator (BSD-3-Clause). [License](LICENSE) · [Third-party notices](licenses/README.md)
 
-Tyrian 2.1 was developed by Eclipse Software, published by Epic MegaGames and released as freeware by Jason Emery. The bundled game files retain their original notices. The package includes the freeware notice distributed by OpenTyrian under `/app0/licenses/Tyrian.txt`. Original pixel artwork by Daniel Cook. [Tyrian freeware notice](licenses/Tyrian.txt) · [Upstream release](https://github.com/opentyrian/opentyrian/releases/tag/v2.1.20260913) · [Artist’s notes](https://lostgarden.com/2007/04/05/free-game-graphics-tyrian-ships-and-tiles/)
+OpenTyrian2000 retains its upstream copyright and component notices. Original game files retain their own copyright notices. The upstream projects describe the game data as freeware. [OpenTyrian2000](https://github.com/KScl/opentyrian2000) · [OpenTyrian](https://github.com/opentyrian/opentyrian)
