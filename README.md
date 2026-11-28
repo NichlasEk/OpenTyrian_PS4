@@ -1,16 +1,30 @@
 # OpenTyrian PS4
 
-Native PlayStation 4 port of [OpenTyrian](https://github.com/opentyrian/opentyrian) built with the OpenOrbis PS4 Toolchain — **no `libSDL2.a`**, using a thin native Orbis backend on top of `sceVideoOut`, `sceAudioOut`, and `scePad`.
+Fly Trent Hawkins’ ship through Tyrian in this native PlayStation 4 port of the vertical shooter. The OpenOrbis backend drives the 720p display, stereo audio and DualShock 4.
+
+![Enemy ships and explosions over a canyon in Tyrian](docs/screenshots/canyon.png)
+
+## Install and play
+
+1. Install **OpenTyrian-PS4-0.01.pkg** on a homebrew-enabled PS4. [Download the release](https://github.com/NichlasEk/OpenTyrian_PS4/releases/tag/v0.01)
+2. Extract the Tyrian 2.1 freeware archive. Copy the game files to `/data/opentyrian/data/` on the console. Check that `/data/opentyrian/data/tyrian1.lvl` exists. [Get the data archive listed by OpenTyrian](https://camanis.net/tyrian/tyrian21.zip)
+3. Launch **OpenTyrian** and press **Cross** to select **Start New Game**.
+
+![Tyrian title screen](docs/screenshots/title.png)
+
+![Arcade demo over ice and rock](docs/screenshots/ice.png)
+
+All three screenshots were captured from the PS4 build running in shadPS4.
 
 ## Repository Layout
 
-- `opentyrian/` — Vendored upstream OpenTyrian C99 source tree (unmodified).
+- `opentyrian/` — Vendored upstream OpenTyrian C99 source tree.
 - `ps4/` — Native OpenOrbis platform layer:
   - `startup.c`, `libc_threading.h`, `link.x` — PS4 bootstrap, musl allocator locking, FreeBSD `CLOCK_MONOTONIC` wrapper, data path discovery, and OpenOrbis linker script.
   - `orbis_video.c` — Triple-buffered 1280×720 `BGRA8888` scanout via `sceVideoOut`.
   - `orbis_audio.c` — Dedicated `scePthread` audio mixer feeding 48 kHz stereo S16 PCM to `sceAudioOut` + S8→S16 SFX resampler.
-  - `orbis_input.c` — DualShock 4 input via `scePad` (both `SDL_Joystick` and synthetic menu keys).
-  - `assets/icon0.png` — 512×512 PS4 home screen icon derived from OpenTyrian's GPL icon.
+  - `orbis_input.c` — DualShock 4 input via `scePad`.
+  - `assets/icon0.png` — 512×512 PS4 home screen icon.
 - `scripts/` — Build (`build-ps4.sh`), PKG packaging & verification (`package-ps4.py`), and `shadps4` runner (`run-shadps4.sh`).
 
 ## Prerequisites
@@ -27,8 +41,8 @@ Native PlayStation 4 port of [OpenTyrian](https://github.com/opentyrian/opentyri
 # 1. Compile OpenTyrian + native Orbis backend -> out/ps4/app/eboot.bin
 bash scripts/build-ps4.sh
 
-# 2. Test locally in shadps4
-bash scripts/run-shadps4.sh
+# 2. Test locally with Tyrian 2.1 files in opentyrian/data/ before building
+SHADPS4_BIN=/path/to/shadps4 bash scripts/run-shadps4.sh
 
 # 3. Build a clean runtime-only PS4 PKG -> dist/OpenTyrian-PS4-0.01.pkg
 python3 scripts/package-ps4.py
@@ -53,12 +67,15 @@ Config and save files (`opentyrian.cfg`, `tyrian.cfg`, `tyrian.sav`) are stored 
 | Button | Action |
 | --- | --- |
 | D-Pad / Left Stick | Move / Menu navigation |
-| Square / R2 | Fire |
-| Cross / Triangle | Confirm (Menu) / Toggle Rear Mode (In-game) |
-| Circle / Options | Back / Menu |
-| L1 / R1 | Left / Right Sidekick |
+| Cross / Square / R2 | Confirm in menus, fire in flight |
+| Circle / Triangle | Back in menus, change rear weapon mode in flight |
+| L1 / L2 | Left sidekick |
+| R1 | Right sidekick |
+| Options | In-game menu |
 | Touchpad | Pause |
 
 ## License
 
-OpenTyrian is licensed under the GNU General Public License v2.0 (see `opentyrian/COPYING`).
+OpenTyrian and the PS4 port use the GNU General Public License, version 2 or later. Individual source files retain their own notices, including the DOSBox OPL emulator (LGPL-2.1-or-later) and the Mersenne Twister generator (BSD-3-Clause). [License](LICENSE) · [Third-party notices](licenses/README.md)
+
+The release PKG contains the engine and OpenOrbis runtime components. The original Tyrian 2.1 game data is available separately as freeware. Gameplay screenshots show the original Tyrian artwork by Daniel Cook. [Upstream FAQ](https://github.com/opentyrian/opentyrian/wiki/FAQ)

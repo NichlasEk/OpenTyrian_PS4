@@ -1,0 +1,7 @@
+# Third-party notices
+
+- OpenTyrian retains the OpenTyrian Development Team’s GPL-2.0-or-later notices, including the scaler credits in the individual source files. [GPL text](../LICENSE)
+- The OPL emulator is copyright the DOSBox Team and credits Ken Silverman’s ADLIBEMU. [Source notice](../opentyrian/src/opl.c) · [LGPL text](LGPL-2.1.txt)
+- The Mersenne Twister implementation credits Makoto Matsumoto, Takuji Nishimura and Eric Landry. [Copyright and redistribution terms](Mersenne-Twister.txt)
+- The executable links the OpenOrbis fork of musl. [Copyright and component notices](musl-COPYRIGHT.txt) · [Source](https://github.com/OpenOrbis/musl)
+- The PKG includes the OpenOrbis replacement modules for libc, libSceFios2 and right.sprx. The OpenOrbis toolchain and the adapted linker script in `ps4/link.x` carry the [GNU GPL version 3](OpenOrbis-GPL-3.0.txt). Its license is included in the PKG. The release companion includes the module source and build files. [OpenOrbis source](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/tree/master/src/modules)
