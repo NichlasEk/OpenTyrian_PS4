@@ -3,7 +3,7 @@
 
 By default, builds a runtime-only PKG without game data (expects Tyrian 2.1
 data in /data/opentyrian/ or /mnt/usb0/opentyrian/). Pass --with-data <dir>
-for a self-contained local test PKG bundling Tyrian 2.1 data in /app0/data/.
+for the public all-in-one PKG bundling Tyrian 2.1 data in /app0/data/.
 """
 import argparse
 import hashlib
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get("OO_PS4_TOOLCHAIN", "/opt/openorbis/OpenOrbis/PS4Toolchain"))
 TITLE_ID = "OTYR00001"
 CONTENT_ID = "IV0000-OTYR00001_00-OPENTYRIANPS4001"
-APP_VER = "0.01"
+APP_VER = "0.02"
 TOOL = SDK / "bin/linux/PkgTool.Core"
 
 ALLOWED_IMPORTS = {
@@ -116,18 +116,21 @@ def main():
 
         shutil.copyfile(ROOT / "ps4/assets/icon0.png", stage / "sce_sys/icon0.png")
         shutil.copyfile(ROOT / "opentyrian/COPYING", stage / "licenses/OpenTyrian-GPLv2.txt")
-        if (SDK / "LICENSE").is_file():
-            shutil.copyfile(SDK / "LICENSE", stage / "licenses/OpenOrbis.txt")
+        for notice in sorted((ROOT / "licenses").glob("*.txt")):
+            if notice.name != "Tyrian.txt" or args.with_data is not None:
+                shutil.copyfile(notice, stage / "licenses" / notice.name)
 
         data_included = False
         if args.with_data is not None:
             data_src = args.with_data.resolve()
-            if not (data_src / "tyrian1.lvl").is_file():
-                raise SystemExit(f"Missing tyrian1.lvl in --with-data directory: {data_src}")
-            (stage / "data").mkdir(parents=True, exist_ok=True)
-            for p in sorted(data_src.iterdir()):
-                if p.is_file():
-                    shutil.copyfile(p, stage / "data" / p.name)
+            (stage / "data").mkdir()
+            manifest = ROOT / "scripts/tyrian21.sha256"
+            for line in manifest.read_text().splitlines():
+                digest, name = line.split("  ", 1)
+                source = data_src / name
+                if not source.is_file() or sha256_file(source) != digest:
+                    raise SystemExit(f"Missing or modified Tyrian 2.1 release file: {name}")
+                shutil.copyfile(source, stage / "data" / name)
             data_included = True
 
         sfo = stage / "sce_sys/param.sfo"
@@ -208,7 +211,7 @@ def main():
             if not cand.is_file() or sha256_file(cand) != sha256_file(stage / name):
                 raise RuntimeError(f"Extracted payload mismatch: {name}")
 
-        suffix = "-local" if data_included else ""
+        suffix = "" if data_included else "-runtime"
         final_pkg = dist / f"OpenTyrian-PS4-{APP_VER}{suffix}.pkg"
         shutil.copyfile(built_pkg, final_pkg)
 

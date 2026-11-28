@@ -6,9 +6,7 @@ Fly Trent Hawkins’ ship through Tyrian in this native PlayStation 4 port of th
 
 ## Install and play
 
-1. Install **OpenTyrian-PS4-0.01.pkg** on a homebrew-enabled PS4. [Download the release](https://github.com/NichlasEk/OpenTyrian_PS4/releases/tag/v0.01)
-2. Extract the Tyrian 2.1 freeware archive. Copy the game files to `/data/opentyrian/data/` on the console. Check that `/data/opentyrian/data/tyrian1.lvl` exists. [Get the data archive listed by OpenTyrian](https://camanis.net/tyrian/tyrian21.zip)
-3. Launch **OpenTyrian** and press **Cross** to select **Start New Game**.
+Install **OpenTyrian-PS4-0.02.pkg** on a homebrew-enabled PS4. It includes the Tyrian 2.1 game data for all four episodes. Launch **OpenTyrian** and press **Cross** to select **Start New Game**. [Download the all-in-one PKG](https://github.com/NichlasEk/OpenTyrian_PS4/releases/download/v0.02/OpenTyrian-PS4-0.02.pkg)
 
 ![Tyrian title screen](docs/screenshots/title.png)
 
@@ -37,6 +35,8 @@ All three screenshots were captured from the PS4 build running in shadPS4.
 
 ## Build, Test & Package
 
+Place the lowercase Tyrian 2.1 files in `opentyrian/data/` before building. The packager checks each bundled file against the data shipped in the upstream release. [Upstream release](https://github.com/opentyrian/opentyrian/releases/tag/v2.1.20260913)
+
 ```bash
 # 1. Compile OpenTyrian + native Orbis backend -> out/ps4/app/eboot.bin
 bash scripts/build-ps4.sh
@@ -44,10 +44,7 @@ bash scripts/build-ps4.sh
 # 2. Test locally with Tyrian 2.1 files in opentyrian/data/ before building
 SHADPS4_BIN=/path/to/shadps4 bash scripts/run-shadps4.sh
 
-# 3. Build a clean runtime-only PS4 PKG -> dist/OpenTyrian-PS4-0.01.pkg
-python3 scripts/package-ps4.py
-
-# 4. (Optional) Build a self-contained local test PKG with Tyrian 2.1 data in /app0/data
+# 3. Build and verify dist/OpenTyrian-PS4-0.02.pkg
 python3 scripts/package-ps4.py --with-data opentyrian/data
 ```
 
@@ -78,4 +75,4 @@ Config and save files (`opentyrian.cfg`, `tyrian.cfg`, `tyrian.sav`) are stored 
 
 OpenTyrian and the PS4 port use the GNU General Public License, version 2 or later. Individual source files retain their own notices, including the DOSBox OPL emulator (LGPL-2.1-or-later) and the Mersenne Twister generator (BSD-3-Clause). [License](LICENSE) · [Third-party notices](licenses/README.md)
 
-The release PKG contains the engine and OpenOrbis runtime components. The original Tyrian 2.1 game data is available separately as freeware. Gameplay screenshots show the original Tyrian artwork by Daniel Cook. [Upstream FAQ](https://github.com/opentyrian/opentyrian/wiki/FAQ)
+Tyrian 2.1 was developed by Eclipse Software, published by Epic MegaGames and released as freeware by Jason Emery. The bundled game files retain their original notices. The package includes the freeware notice distributed by OpenTyrian under `/app0/licenses/Tyrian.txt`. Original pixel artwork by Daniel Cook. [Tyrian freeware notice](licenses/Tyrian.txt) · [Upstream release](https://github.com/opentyrian/opentyrian/releases/tag/v2.1.20260913) · [Artist’s notes](https://lostgarden.com/2007/04/05/free-game-graphics-tyrian-ships-and-tiles/)
