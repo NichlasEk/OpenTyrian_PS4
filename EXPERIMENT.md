@@ -1,3 +1,13 @@
+## DualShock controls and high-score entry in 0.04
+
+Cordial shadPS4 ran the executable extracted from the dual-game PKG. In Tyrian 2000 the L3 + R3 chord opened the cheats menu, both switches changed to ON, and Circle returned to the game. Captures are in `out/test04/release-cheats.png` and `out/test04/release-resumed.png`.
+
+A separate test executable linked the same platform and engine code with a test entry point for each engine. The test selected the joystick menu’s Fire row twice and Change Fire once. Controller input produced SQUARE, SQUARE and R2 in both engines. Their separate configuration files contained BTN 7 for Fire and BTN 10 for Change Fire. Starting with 5 shield and 3 armor, a 20-point hit with No Hits left 5 shield and 3 armor. With No Deaths it left 0 shield and 1 armor, with the ship alive.
+
+The test entry point seeded a qualifying episode 1 score and called the normal episode transition. Both engines displayed the keyboard, accepted letters, space and deletion, stored the resulting name in their score table and returned from the transition in episode 2. Logs and screenshots are in `out/test04/`. The test entry points are local to that directory. Physical PS4 verification is pending for 0.04.
+
+Both release packages passed extraction and payload comparison. The dual-game package contains 218 files and has SHA-256 `1da86473099b0f0e700bfc360065f8ba969fd95c427852936a48e59a8fa3608d`.
+
 ## Dual-game PS4 package 0.03
 
 The launcher and both engines share one executable. During shadPS4 testing, using SDL_Init(VIDEO) in the launcher caused both engines to skip their own video-surface initialization. Initializing the native scanout directly lets the selected engine initialize SDL video normally. The launcher's data check uses the size of tyrian.hdt obtained through stdio. The initial stat-based check failed on known-good external data.

@@ -1,0 +1,316 @@
+--- game_menu.c
++++ game_menu.c
+@@ -16,6 +16,8 @@
+  * along with this program; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+  */
++#include <stdbool.h>
++extern bool save_opentyrian_config(void);
+ #include "game_menu.h"
+ 
+ #include "backgrnd.h"
+@@ -2883,6 +2885,8 @@
+ 			break;
+ 		case 16:
+ 			reset_joystick_assignments(joystick_config);
++			save_joystick_assignments(&opentyrian_config, joystick_config);
++			save_opentyrian_config();
+ 			break;
+ 		case 17:
+ 			curMenu = isNetworkGame
+@@ -2901,36 +2905,15 @@
+ 			Joystick_assignment temp;
+ 			if (detect_joystick_assignment(joystick_config, &temp))
+ 			{
+-				// if the detected assignment was already set, unset it
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (joystick_assignment_cmp(&temp, &joystick[joystick_config].assignment[select - 6][i]))
+-					{
+-						joystick[joystick_config].assignment[select - 6][i].type = NONE;
+-						goto joystick_assign_done;
+-					}
+-				}
+-
+-				// if there is an empty assignment, set it
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (joystick[joystick_config].assignment[select - 6][i].type == NONE)
+-					{
+-						joystick[joystick_config].assignment[select - 6][i] = temp;
+-						goto joystick_assign_done;
+-					}
+-				}
+-
+-				// if no assignments are empty, shift them all forward and set the last one
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (i == COUNTOF(*joystick->assignment) - 1)
+-						joystick[joystick_config].assignment[select - 6][i] = temp;
+-					else
+-						joystick[joystick_config].assignment[select - 6][i] = joystick[joystick_config].assignment[select - 6][i + 1];
+-				}
+-
+-joystick_assign_done:
++				// Rebinding an action replaces its old choices.
++				Joystick_assignment *bindings = joystick[joystick_config].assignment[select - 6];
++				bindings[0] = temp;
++				for (uint i = 1; i < COUNTOF(*joystick->assignment); ++i)
++					bindings[i].type = NONE;
++				save_joystick_assignments(&opentyrian_config, joystick_config);
++				save_opentyrian_config();
++				while (orbis_dialog_buttons())
++					SDL_Delay(16);
+ 				curSelect++;
+ 
+ 				poll_joysticks();
+--- joystick.c
++++ joystick.c
+@@ -197,9 +197,15 @@
+ 		joystick[j].input_pressed |= joystick[j].action_pressed[d];
+ 	}
+ 	
+-	joystick[j].confirm = joystick[j].action[0] || joystick[j].action[4];
+-	joystick[j].cancel = joystick[j].action[1] || joystick[j].action[5];
+-	
++	// Keep menus accessible after any gameplay remap.
++	bool confirm = SDL_JoystickGetButton(joystick[j].handle, 0);
++	bool cancel = SDL_JoystickGetButton(joystick[j].handle, 1);
++	joystick[j].input_pressed |= confirm && (!joystick[j].confirm || repeat);
++	joystick[j].input_pressed |= cancel && (!joystick[j].cancel || repeat);
++	joydown |= confirm || cancel;
++	joystick[j].confirm = confirm;
++	joystick[j].cancel = cancel;
++
+ 	// if new input, reset press-repeat delay
+ 	if (joystick[j].input_pressed)
+ 		joystick[j].joystick_delay = SDL_GetTicks() + joystick_repeat_delay;
+@@ -457,7 +463,9 @@
+ 		
+ 		size_t len = snprintf(buffer, buffer_len, "%s%s",
+ 		                      comma ? ", " : "",
+-		                      assignment_to_code(&assignments[i]));
++		                      assignments[i].type == BUTTON ? orbis_button_name(assignments[i].num) : assignment_to_code(&assignments[i]));
++		if (len >= buffer_len)
++			break;
+ 		buffer += len;
+ 		buffer_len -= len;
+ 		
+--- mainint.c
++++ mainint.c
+@@ -1954,13 +1954,6 @@
+ 		// did you get a high score?
+ 		if (slot < slot_limit)
+ 		{
+-			// shift down old scores
+-			for (int i = slot_limit - 1; i > slot; --i)
+-			{
+-				saveFiles[i].highScore1 = saveFiles[i - 1].highScore1;
+-				strcpy(saveFiles[i].highScoreName, saveFiles[i - 1].highScoreName);
+-			}
+-
+ 			JE_clr256(VGAScreen);
+ 			JE_showVGA();
+ 			memcpy(colors, palettes[0], sizeof(colors));
+@@ -1970,141 +1963,21 @@
+ 			{
+ 				/* Enter Thy name */
+ 
+-				JE_byte flash = 8 * 16 + 10;
+-				JE_boolean fadein = true;
+-				JE_boolean quit = false, cancel = false;
+-				char stemp[30], tempstr[30];
++				char stemp[30] = {0};
+ 				char buffer[256];
+-
+-				strcpy(stemp, "                             ");
+-				temp = 0;
+-
+-				JE_barShade(VGAScreen, 65, 55, 255, 155);
+-
+-				SDL_StartTextInput();
+-
+-				do
+-				{
+-					setFrameCount(1);
+-
+-					JE_dString(VGAScreen, JE_fontCenter(miscText[51], FONT_SHAPES), 3, miscText[51], FONT_SHAPES);
+-
+-					temp3 = twoPlayerMode ? 58 + p : 53;
+-
+-					JE_dString(VGAScreen, JE_fontCenter(miscText[temp3-1], SMALL_FONT_SHAPES), 30, miscText[temp3-1], SMALL_FONT_SHAPES);
+-
+-					blit_sprite(VGAScreenSeg, 50, 50, OPTION_SHAPES, 35);  // message box
+-
+-					if (twoPlayerMode)
+-					{
+-						sprintf(buffer, "%s %s", miscText[48 + p], miscText[53]);
+-						JE_textShade(VGAScreen, 60, 55, buffer, 11, 4, FULL_SHADE);
+-					}
+-					else
+-					{
+-						JE_textShade(VGAScreen, 60, 55, miscText[53], 11, 4, FULL_SHADE);
+-					}
+-
+-					sprintf(buffer, "%s %d", miscText[37], temp_score);
+-					JE_textShade(VGAScreen, 70, 70, buffer, 11, 4, FULL_SHADE);
+-
+-					// TODO: Rework this so that cursor blink timing is independent of input.
+-					while (true)
+-					{
+-						flash = (flash == 8 * 16 + 10) ? 8 * 16 + 2 : 8 * 16 + 10;
+-						temp3 = (temp3 == 6) ? 2 : 6;
+-
+-						strncpy(tempstr, stemp, temp);
+-						tempstr[temp] = '\0';
+-						JE_outText(VGAScreen, 65, 89, tempstr, 8, 3);
+-						tempW = 65 + JE_textWidth(tempstr, TINY_FONT);
+-						JE_barShade(VGAScreen, tempW + 2, 90, tempW + 6, 95);
+-						fill_rectangle_xy(VGAScreen, tempW + 1, 89, tempW + 5, 94, flash);
+-
+-						for (int i = 0; i < 14; i++)
+-						{
+-							JE_mouseStart();
+-							JE_showVGA();
+-							if (fadein)
+-							{
+-								fade_palette(colors, 15, 0, 255);
+-								fadein = false;
+-							}
+-							JE_mouseReplace();
+-
+-							waitUntilElapsed();
+-
+-							if (hasInput(INPUT_NO_MOTION))
+-								break;
+-
+-							setFrameCount(1);
+-						}
+-
+-						if (hasInput(INPUT_NO_MOTION))
+-							break;
+-					}
+-
+-					if (!playing)
+-						play_song(31);
+-
+-					MouseInput mouseInput;
+-					KeyboardInput keyboardInput;
+-
+-					if (mouseGetInput(INPUT_NO_MOTION, &mouseInput))
+-					{
+-						if (mouseInput.x > 56 && mouseInput.x < 142 &&
+-						    mouseInput.y > 123 && mouseInput.y < 149)
+-						{
+-							quit = true;
+-						}
+-						else if (mouseInput.x > 151 && mouseInput.x < 237 &&
+-						         mouseInput.y > 123 && mouseInput.y < 149)
+-						{
+-							quit = true;
+-							cancel = true;
+-						}
+-					}
+-					else if (keyboardGetInput(&keyboardInput))
+-					{
+-						switch (keyboardInput.scancode)
+-						{
+-							case SDL_SCANCODE_BACKSPACE:
+-							case SDL_SCANCODE_DELETE:
+-								if (temp > 0)
+-								{
+-									temp -= 1;
+-									stemp[temp] = ' ';
+-								}
+-								break;
+-							case SDL_SCANCODE_ESCAPE:
+-								quit = true;
+-								cancel = true;
+-								break;
+-							case SDL_SCANCODE_RETURN:
+-								quit = true;
+-								break;
+-							default:
+-								break;
+-						}
+-
+-						const Uint8 ch = keyboardInput.ch;
+-						if ((ch == ' ' || fontMap[ch] != -1) &&
+-						    temp < 28)
+-						{
+-							stemp[temp] = ch;
+-							temp += 1;
+-						}
+-					}
+-				} while (!quit);
+-
+-				SDL_StopTextInput();
+-
+-				if (!cancel)
+-				{
+-					saveFiles[slot].highScore1 = temp_score;
+-					strcpy(saveFiles[slot].highScoreName, stemp);
+-					saveFiles[slot].highScoreDiff = difficultyLevel;
+-				}
++				if (!orbis_highscore_name(stemp, 28, p + 1, temp_score, 1))
++					continue;
++
++				// shift down old scores
++				for (int i = slot_limit - 1; i > slot; --i)
++				{
++					saveFiles[i].highScore1 = saveFiles[i - 1].highScore1;
++					strcpy(saveFiles[i].highScoreName, saveFiles[i - 1].highScoreName);
++					saveFiles[i].highScoreDiff = saveFiles[i - 1].highScoreDiff;
++				}
++				saveFiles[slot].highScore1 = temp_score;
++				strcpy(saveFiles[slot].highScoreName, stemp);
++				saveFiles[slot].highScoreDiff = difficultyLevel;
+ 
+ 				fade_black(15);
+ 				JE_loadPic(VGAScreen, 2, false);
+@@ -3464,14 +3337,18 @@
+ 			}
+ 		}
+ 	}
+-	else if (constantDie)
++	else if (constantDie && !orbis_no_hits)
+ 	{
+ 		// finished exploding?  start dying again
+ 		if (this_player->exploding_ticks == 0)
+ 		{
+ 			this_player->shield = 0;
+ 
+-			if (this_player->armor > 0)
++			if (orbis_no_deaths && this_player->armor <= 1)
++			{
++				this_player->armor = 1;
++			}
++			else if (this_player->armor > 0)
+ 			{
+ 				--this_player->armor;
+ 			}
+--- varz.c
++++ varz.c
+@@ -1034,6 +1034,8 @@
+ JE_byte JE_playerDamage(JE_byte temp,
+                         Player *this_player)
+ {
++	if (orbis_no_hits)
++		return 0;
+ 	int playerDamage = 0;
+ 	soundQueue[7] = S_SHIELD_HIT;
+ 
+@@ -1048,7 +1050,12 @@
+ 		{
+ 			/*Through Shields - Now Armor */
+ 
+-			if (this_player->armor < temp)
++			if (orbis_no_deaths && this_player->armor <= temp)
++			{
++				this_player->armor = 1;
++				soundQueue[7] = S_HULL_HIT;
++			}
++			else if (this_player->armor < temp)
+ 			{
+ 				temp -= this_player->armor;
+ 				this_player->armor = 0;

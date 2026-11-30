@@ -49,10 +49,15 @@ for engine in opentyrian opentyrian2000; do
   sources="$root/$engine/src"
   [[ -f "$sources/opentyr.c" ]] || { echo "Initialize the $engine source tree (git submodule update --init)" >&2; exit 1; }
   mkdir -p "$obj/$engine"
+  patched="$obj/$engine/src"
+  mkdir -p "$patched"
+  cp "$sources"/{game_menu,joystick,mainint,varz}.c "$patched/"
+  patch --batch --fuzz=0 -d "$patched" -p0 < "$root/ps4/patches/$engine.patch"
   objects=()
   for src in "$sources"/*.c; do
     o="$obj/$engine/$(basename "$src" .c).o"
-    clang "${cflags[@]}" "${tyrian_defs[@]}" -Dmain="${engine}_main" -I"$sources" -c "$src" -o "$o"
+    if [[ -f "$patched/${src##*/}" ]]; then src="$patched/${src##*/}"; fi
+    clang "${cflags[@]}" -include "$root/ps4/game_options.h" "${tyrian_defs[@]}" -Dmain="${engine}_main" -I"$sources" -c "$src" -o "$o"
     objects+=("$o")
   done
   ld.lld -r "${objects[@]}" -o "$obj/$engine.all.o"

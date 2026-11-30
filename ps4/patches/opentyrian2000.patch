@@ -1,0 +1,308 @@
+--- game_menu.c
++++ game_menu.c
+@@ -16,6 +16,8 @@
+  * along with this program; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+  */
++#include <stdbool.h>
++extern bool save_opentyrian_config(void);
+ #include "game_menu.h"
+ 
+ #include "backgrnd.h"
+@@ -3023,6 +3025,8 @@
+ 			break;
+ 		case 16:
+ 			reset_joystick_assignments(joystick_config);
++			save_joystick_assignments(&opentyrian_config, joystick_config);
++			save_opentyrian_config();
+ 			break;
+ 		case 17:
+ 			curMenu = isNetworkGame
+@@ -3041,36 +3045,15 @@
+ 			Joystick_assignment temp;
+ 			if (detect_joystick_assignment(joystick_config, &temp))
+ 			{
+-				// if the detected assignment was already set, unset it
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (joystick_assignment_cmp(&temp, &joystick[joystick_config].assignment[select - 6][i]))
+-					{
+-						joystick[joystick_config].assignment[select - 6][i].type = NONE;
+-						goto joystick_assign_done;
+-					}
+-				}
+-
+-				// if there is an empty assignment, set it
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (joystick[joystick_config].assignment[select - 6][i].type == NONE)
+-					{
+-						joystick[joystick_config].assignment[select - 6][i] = temp;
+-						goto joystick_assign_done;
+-					}
+-				}
+-
+-				// if no assignments are empty, shift them all forward and set the last one
+-				for (uint i = 0; i < COUNTOF(*joystick->assignment); i++)
+-				{
+-					if (i == COUNTOF(*joystick->assignment) - 1)
+-						joystick[joystick_config].assignment[select - 6][i] = temp;
+-					else
+-						joystick[joystick_config].assignment[select - 6][i] = joystick[joystick_config].assignment[select - 6][i + 1];
+-				}
+-
+-joystick_assign_done:
++				// Rebinding an action replaces its old choices.
++				Joystick_assignment *bindings = joystick[joystick_config].assignment[select - 6];
++				bindings[0] = temp;
++				for (uint i = 1; i < COUNTOF(*joystick->assignment); ++i)
++					bindings[i].type = NONE;
++				save_joystick_assignments(&opentyrian_config, joystick_config);
++				save_opentyrian_config();
++				while (orbis_dialog_buttons())
++					SDL_Delay(16);
+ 				curSelect++;
+ 
+ 				poll_joysticks();
+--- joystick.c
++++ joystick.c
+@@ -196,9 +196,15 @@
+ 		joystick[j].input_pressed |= joystick[j].action_pressed[d];
+ 	}
+ 	
+-	joystick[j].confirm = joystick[j].action[0] || joystick[j].action[4];
+-	joystick[j].cancel = joystick[j].action[1] || joystick[j].action[5];
+-	
++	// Keep menus accessible after any gameplay remap.
++	bool confirm = SDL_JoystickGetButton(joystick[j].handle, 0);
++	bool cancel = SDL_JoystickGetButton(joystick[j].handle, 1);
++	joystick[j].input_pressed |= confirm && (!joystick[j].confirm || repeat);
++	joystick[j].input_pressed |= cancel && (!joystick[j].cancel || repeat);
++	joydown |= confirm || cancel;
++	joystick[j].confirm = confirm;
++	joystick[j].cancel = cancel;
++
+ 	// if new input, reset press-repeat delay
+ 	if (joystick[j].input_pressed)
+ 		joystick[j].joystick_delay = SDL_GetTicks() + joystick_repeat_delay;
+@@ -456,7 +462,9 @@
+ 		
+ 		size_t len = snprintf(buffer, buffer_len, "%s%s",
+ 		                      comma ? ", " : "",
+-		                      assignment_to_code(&assignments[i]));
++		                      assignments[i].type == BUTTON ? orbis_button_name(assignments[i].num) : assignment_to_code(&assignments[i]));
++		if (len >= buffer_len)
++			break;
+ 		buffer += len;
+ 		buffer_len -= len;
+ 		
+--- mainint.c
++++ mainint.c
+@@ -2064,10 +2064,6 @@
+ 		// did you get a high score?
+ 		if (slot < 3)
+ 		{
+-			// shift down old scores
+-			for (int i = 2; i > slot; --i)
+-				memcpy(&t2kHighScores[table][i], &t2kHighScores[table][i - 1], sizeof(T2KHighScoreType));
+-
+ 			wait_noinput(false, true, false);
+ 
+ 			JE_clr256(VGAScreen);
+@@ -2081,140 +2077,17 @@
+ 			{
+ 				/* Enter Thy name */
+ 
+-				JE_byte flash = 8 * 16 + 10;
+-				JE_boolean fadein = true;
+-				JE_boolean quit = false, cancel = false;
+-				char stemp[30], tempstr[30];
++				char stemp[30] = {0};
+ 				char buffer[256];
+-
+-				strcpy(stemp, "                             ");
+-				temp = 0;
+-
+-				// As astoundingly ugly as this makes the shade below look, this is in fact what Tyrian 2000 does.
+-				if (timedBattleMode)
+-					JE_loadPic(VGAScreen, 13, false);
+-
+-				JE_barShade(VGAScreen, 65, 55, 255, 155);
+-
+-				do
+-				{
+-					service_SDL_events(true);
+-
+-					JE_dString(VGAScreen, JE_fontCenter(miscText[51], FONT_SHAPES), 3, miscText[51], FONT_SHAPES);
+-
+-					temp3 = twoPlayerMode ? 58 + p : 53;
+-
+-					JE_dString(VGAScreen, JE_fontCenter(miscText[temp3-1], SMALL_FONT_SHAPES), 30, miscText[temp3-1], SMALL_FONT_SHAPES);
+-
+-					blit_sprite(VGAScreenSeg, 50, 50, OPTION_SHAPES, 35);  // message box
+-
+-					if (twoPlayerMode)
+-					{
+-						sprintf(buffer, "%s %s", miscText[48 + p], miscText[53]);
+-						JE_textShade(VGAScreen, 60, 55, buffer, 11, 4, FULL_SHADE);
+-					}
+-					else
+-					{
+-						JE_textShade(VGAScreen, 60, 55, miscText[53], 11, 4, FULL_SHADE);
+-					}
+-
+-					sprintf(buffer, "%s %d", miscText[37], temp_score);
+-					JE_textShade(VGAScreen, 70, 70, buffer, 11, 4, FULL_SHADE);
+-
+-					do
+-					{
+-						flash = (flash == 8 * 16 + 10) ? 8 * 16 + 2 : 8 * 16 + 10;
+-						temp3 = (temp3 == 6) ? 2 : 6;
+-
+-						strncpy(tempstr, stemp, temp);
+-						tempstr[temp] = '\0';
+-						JE_outText(VGAScreen, 65, 89, tempstr, 8, 3);
+-						tempW = 65 + JE_textWidth(tempstr, TINY_FONT);
+-						JE_barShade(VGAScreen, tempW + 2, 90, tempW + 6, 95);
+-						fill_rectangle_xy(VGAScreen, tempW + 1, 89, tempW + 5, 94, flash);
+-
+-						for (int i = 0; i < 14; i++)
+-						{
+-							setDelay(1);
+-
+-							JE_mouseStart();
+-							JE_showVGA();
+-							if (fadein)
+-							{
+-								fade_palette(colors, 15, 0, 255);
+-								fadein = false;
+-							}
+-							JE_mouseReplace();
+-
+-							push_joysticks_as_keyboard();
+-							service_wait_delay();
+-
+-							if (newkey || newmouse)
+-								break;
+-						}
+-
+-					} while (!newkey && !newmouse && !new_text);
+-
+-					if (!playing)
+-						play_song(31);
+-
+-					if (mouseButton > 0)
+-					{
+-						if (mouseX > 56 && mouseX < 142 && mouseY > 123 && mouseY < 149)
+-						{
+-							quit = true;
+-						}
+-						else if (mouseX > 151 && mouseX < 237 && mouseY > 123 && mouseY < 149)
+-						{
+-							quit = true;
+-							cancel = true;
+-						}
+-					}
+-					else if (new_text)
+-					{
+-						for (size_t ti = 0U; last_text[ti] != '\0'; ++ti)
+-						{
+-							const char c = (unsigned char)last_text[ti] <= 127U ? toupper(last_text[ti]) : 0;
+-							if ((c == ' ' || font_ascii[(unsigned char)c] != -1) &&
+-							    temp < 28)
+-							{
+-								stemp[temp] = c;
+-								temp += 1;
+-							}
+-						}
+-					}
+-					else if (newkey)
+-					{
+-						switch (lastkey_scan)
+-						{
+-							case SDL_SCANCODE_BACKSPACE:
+-							case SDL_SCANCODE_DELETE:
+-								if (temp)
+-								{
+-									temp--;
+-									stemp[temp] = ' ';
+-								}
+-								break;
+-							case SDL_SCANCODE_ESCAPE:
+-								quit = true;
+-								cancel = true;
+-								break;
+-							case SDL_SCANCODE_RETURN:
+-								quit = true;
+-								break;
+-							default:
+-								break;
+-						}
+-					}
+-				} while (!quit);
+-
+-				// Timed Battle mode doesn't allow cancelling, so we ignore it
+-				if (!cancel || timedBattleMode)
+-				{
+-					t2kHighScores[table][slot].score = temp_score;
+-					strcpy(t2kHighScores[table][slot].playerName, stemp);
+-					t2kHighScores[table][slot].difficulty = difficultyLevel;
+-				}
++				if (!orbis_highscore_name(stemp, 28, p + 1, temp_score, !timedBattleMode))
++					continue;
++
++				// shift down old scores
++				for (int i = 2; i > slot; --i)
++					memcpy(&t2kHighScores[table][i], &t2kHighScores[table][i - 1], sizeof(T2KHighScoreType));
++				t2kHighScores[table][slot].score = temp_score;
++				strcpy(t2kHighScores[table][slot].playerName, stemp);
++				t2kHighScores[table][slot].difficulty = difficultyLevel;
+ 
+ 				fade_black(15);
+ 				JE_loadPic(VGAScreen, 2, false);
+@@ -3609,14 +3482,18 @@
+ 			}
+ 		}
+ 	}
+-	else if (constantDie)
++	else if (constantDie && !orbis_no_hits)
+ 	{
+ 		// finished exploding?  start dying again
+ 		if (this_player->exploding_ticks == 0)
+ 		{
+ 			this_player->shield = 0;
+ 
+-			if (this_player->armor > 0)
++			if (orbis_no_deaths && this_player->armor <= 1)
++			{
++				this_player->armor = 1;
++			}
++			else if (this_player->armor > 0)
+ 			{
+ 				--this_player->armor;
+ 			}
+--- varz.c
++++ varz.c
+@@ -1041,6 +1041,8 @@
+ JE_byte JE_playerDamage(JE_byte temp,
+                         Player *this_player)
+ {
++	if (orbis_no_hits)
++		return 0;
+ 	int playerDamage = 0;
+ 	soundQueue[7] = S_SHIELD_HIT;
+ 
+@@ -1055,7 +1057,12 @@
+ 		{
+ 			/*Through Shields - Now Armor */
+ 
+-			if (this_player->armor < temp)
++			if (orbis_no_deaths && this_player->armor <= temp)
++			{
++				this_player->armor = 1;
++				soundQueue[7] = S_HULL_HIT;
++			}
++			else if (this_player->armor < temp)
+ 			{
+ 				temp -= this_player->armor;
+ 				this_player->armor = 0;

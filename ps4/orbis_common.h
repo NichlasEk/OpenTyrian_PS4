@@ -15,6 +15,8 @@ int orbis_choose_game(const char **data);
 
 int orbis_video_init(void);
 void orbis_video_quit(void);
+void *orbis_save_frame(void);
+void orbis_restore_frame(void *frame);
 
 int orbis_audio_init(void);
 void orbis_audio_quit(void);

@@ -490,3 +490,21 @@ void SDL_RenderPresent(SDL_Renderer *renderer) {
 		g_cur_buf = (g_cur_buf + 1) % PS4_BUFFER_COUNT;
 	}
 }
+
+void *orbis_save_frame(void) {
+	if (!g_video_ready || !g_flip_arg)
+		return NULL;
+	size_t bytes = PS4_SCREEN_W * PS4_SCREEN_H * sizeof(uint32_t);
+	void *copy = malloc(bytes);
+	if (copy)
+		memcpy(copy, g_buffers[(g_cur_buf + PS4_BUFFER_COUNT - 1) % PS4_BUFFER_COUNT], bytes);
+	return copy;
+}
+
+void orbis_restore_frame(void *frame) {
+	if (frame) {
+		memcpy(g_buffers[g_cur_buf], frame, PS4_SCREEN_W * PS4_SCREEN_H * sizeof(uint32_t));
+		free(frame);
+		SDL_RenderPresent(NULL);
+	}
+}

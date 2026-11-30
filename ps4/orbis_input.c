@@ -1,6 +1,7 @@
 /* OpenTyrian PS4 native input, timer, and SDL core shim via scePad + libkernel.
  * Maps DualShock 4 to both SDL_Joystick and synthetic keyboard events for menus. */
 #include "orbis_common.h"
+#include "game_options.h"
 
 #include <SDL.h>
 #include <orbis/Pad.h>
@@ -156,7 +157,7 @@ void orbis_pad_quit(void) {
 	g_pad_inited = 0;
 }
 
-static void poll_pad_state(void) {
+static void read_pad(void) {
 	if (!g_pad_inited)
 		orbis_pad_init();
 	if (g_pad.handle < 0)
@@ -167,6 +168,18 @@ static void poll_pad_state(void) {
 	if (scePadReadState(g_pad.handle, &d) < 0)
 		return;
 	g_pad.data = d;
+}
+
+uint32_t orbis_dialog_buttons(void) {
+	read_pad();
+	return g_pad.data.buttons;
+}
+
+static void poll_pad_state(void) {
+	read_pad();
+	const uint32_t chord = ORBIS_PAD_BUTTON_L3 | ORBIS_PAD_BUTTON_R3;
+	if (orbis_game_selected && (g_pad.data.buttons & chord) == chord)
+		orbis_cheat_menu();
 }
 
 int SDL_PollEvent(SDL_Event *event) {
@@ -202,7 +215,7 @@ const char *SDL_JoystickName(SDL_Joystick *joystick) {
 	return "DualShock 4";
 }
 int SDL_JoystickNumAxes(SDL_Joystick *joystick) { (void)joystick; return 2; }
-int SDL_JoystickNumButtons(SDL_Joystick *joystick) { (void)joystick; return 6; }
+int SDL_JoystickNumButtons(SDL_Joystick *joystick) { (void)joystick; return 12; }
 int SDL_JoystickNumHats(SDL_Joystick *joystick) { (void)joystick; return 1; }
 int SDL_JoystickEventState(int state) { return state; }
 
@@ -233,14 +246,18 @@ Uint8 SDL_JoystickGetButton(SDL_Joystick *joystick, int button) {
 		return 0;
 	uint32_t b = joystick->data.buttons;
 	switch (button) {
-		case 0: return ((b & (ORBIS_PAD_BUTTON_CROSS | ORBIS_PAD_BUTTON_SQUARE | ORBIS_PAD_BUTTON_R2)) ||
-		                joystick->data.analogButtons.r2 > 64) ? 1 : 0;
-		case 1: return (b & (ORBIS_PAD_BUTTON_CIRCLE | ORBIS_PAD_BUTTON_TRIANGLE)) ? 1 : 0;
-		case 2: return ((b & (ORBIS_PAD_BUTTON_L1 | ORBIS_PAD_BUTTON_L2)) ||
-		                joystick->data.analogButtons.l2 > 64) ? 1 : 0;
-		case 3: return (b & ORBIS_PAD_BUTTON_R1) ? 1 : 0;
-		case 4: return (b & ORBIS_PAD_BUTTON_OPTIONS) ? 1 : 0;
-		case 5: return (b & ORBIS_PAD_BUTTON_TOUCH_PAD) ? 1 : 0;
+		case 0: return !!(b & ORBIS_PAD_BUTTON_CROSS);
+		case 1: return !!(b & ORBIS_PAD_BUTTON_CIRCLE);
+		case 2: return !!(b & ORBIS_PAD_BUTTON_L1);
+		case 3: return !!(b & ORBIS_PAD_BUTTON_R1);
+		case 4: return !!(b & ORBIS_PAD_BUTTON_OPTIONS);
+		case 5: return !!(b & ORBIS_PAD_BUTTON_TOUCH_PAD);
+		case 6: return !!(b & ORBIS_PAD_BUTTON_SQUARE);
+		case 7: return !!(b & ORBIS_PAD_BUTTON_TRIANGLE);
+		case 8: return !!(b & ORBIS_PAD_BUTTON_L2) || joystick->data.analogButtons.l2 > 64;
+		case 9: return !!(b & ORBIS_PAD_BUTTON_R2) || joystick->data.analogButtons.r2 > 64;
+		case 10: return !!(b & ORBIS_PAD_BUTTON_L3);
+		case 11: return !!(b & ORBIS_PAD_BUTTON_R3);
 		default: return 0;
 	}
 }
