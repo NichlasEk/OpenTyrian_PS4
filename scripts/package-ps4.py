@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get("OO_PS4_TOOLCHAIN", "/opt/openorbis/OpenOrbis/PS4Toolchain"))
 TITLE_ID = "OTYR00001"
 CONTENT_ID = "IV0000-OTYR00001_00-OPENTYRIANPS4001"
-APP_VER = "0.04"
+APP_VER = "0.06"
 TOOL = SDK / "bin/linux/PkgTool.Core"
 
 ALLOWED_IMPORTS = {

@@ -22,9 +22,12 @@ static const unsigned char font[][5] = {
 
 void orbis_label(uint32_t *pixels, int x, int y, const char *s, uint32_t color, int scale) {
 	for (; *s; ++s, x += 6 * scale) {
+		unsigned char ch = (unsigned char)*s;
+		if (ch >= sizeof(font) / sizeof(font[0]))
+			ch = '-';
 		for (int col = 0; col < 5 * scale; ++col)
 			for (int row = 0; row < 7 * scale; ++row)
-				if (font[(unsigned char)*s][col / scale] & (1 << (row / scale)))
+				if (font[ch][col / scale] & (1 << (row / scale)))
 					pixels[(y + row) * MENU_WIDTH + x + col] = color;
 	}
 }

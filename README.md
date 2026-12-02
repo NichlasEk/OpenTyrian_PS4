@@ -6,16 +6,16 @@ Fly Trent Hawkins’ ship through Tyrian in this native PlayStation 4 port of th
 
 ## Install and play
 
-Install **OpenTyrian-PS4-0.04.pkg** on a homebrew-enabled PS4. It includes Tyrian 2.1 and Tyrian 2000 with their game data, including the fifth episode in Tyrian 2000. At startup, choose a game with **Up/Down** and press **Cross**. Version 0.04 was tested in Cordial shadPS4. Physical PS4 testing is pending. [Download the all-in-one PKG](https://github.com/NichlasEk/OpenTyrian_PS4/releases/download/v0.04/OpenTyrian-PS4-0.04.pkg)
+Install **OpenTyrian-PS4-0.06.pkg** on a homebrew-enabled PS4. It includes Tyrian 2.1 and Tyrian 2000 with their game data, including the fifth episode in Tyrian 2000. At startup, choose a game with **Up/Down** and press **Cross**. Version 0.06 adds a controller keyboard for naming saved games in both engines. In Cordial shadPS4, both games wrote the entered name to disk and kept it when a later edit was cancelled. Physical PS4 verification of save-slot naming is pending. [Download the all-in-one PKG](https://github.com/NichlasEk/OpenTyrian_PS4/releases/download/v0.06/OpenTyrian-PS4-0.06.pkg)
 
-For the separate-data edition, install **OpenTyrian-PS4-0.04-runtime.pkg**. Copy the lowercase files from the matching game release into the directory below. Use **Up/Down** or the left stick to choose **Tyrian 2.1** or **Tyrian 2000** at startup and press **Cross**. If the menu asks for data, copy the files and press Cross again.
+For the separate-data edition, install **OpenTyrian-PS4-0.06-runtime.pkg**. Copy the lowercase files from the matching game release into the directory below. Use **Up/Down** or the left stick to choose **Tyrian 2.1** or **Tyrian 2000** at startup and press **Cross**. If the menu asks for data, copy the files and press Cross again.
 
 | Game | Internal storage | USB storage |
 | --- | --- | --- |
 | Tyrian 2.1 | `/data/opentyrian/data/` | `/mnt/usb0/opentyrian/data/` |
 | Tyrian 2000 | `/data/opentyrian2000/data/` | `/mnt/usb0/opentyrian2000/data/` |
 
-Version 0.04 keeps the PS4 title ID used by 0.02 and 0.03. If you switch from the 0.02 all-in-one package to the separate-data edition, place your own 2.1 files in the directory above when upgrading. Each engine keeps saves and settings under its own directory in `/data/`. Existing 2.1 saves keep their original location.
+Version 0.06 keeps the existing PS4 title ID. If you switch from the 0.02 all-in-one package to the separate-data edition, place your own 2.1 files in the directory above when upgrading. Each engine keeps saves and settings under its own directory in `/data/`. Existing 2.1 saves keep their original location.
 
 ![Tyrian title screen](docs/screenshots/title.png)
 
@@ -55,15 +55,25 @@ python3 scripts/package-ps4.py
 
 For a private all-in-one build, pass `--with-data opentyrian/data --with-data-2000 /path/to/tyrian2000` to the packager. Both original file sets are checked against their manifests. The output filename ends in `-dual-local.pkg`.
 
-By default the packager writes and verifies `dist/OpenTyrian-PS4-0.04-runtime.pkg`. The launcher also recognizes existing layouts with files directly inside the game's directory on internal or USB storage. To test both versions in shadPS4, use the corresponding directories under the emulator profile's `shadPS4/data/` and launch with `bash scripts/run-shadps4.sh`.
+By default the packager writes and verifies `dist/OpenTyrian-PS4-0.06-runtime.pkg`. The launcher also recognizes existing layouts with files directly inside the game's directory on internal or USB storage. To test both versions in shadPS4, use the corresponding directories under the emulator profile's `shadPS4/data/` and launch with `bash scripts/run-shadps4.sh`.
 
-## DualShock 4 controls in 0.04
+## DualShock 4 controls
 
 In the in-game options, open Joystick, select an action and press the desired control. The new input replaces that action’s previous bindings and is saved for the selected game. Cross and Circle continue to confirm and go back in menus. Square, Triangle, L2, R2, L3 and R3 can each be assigned independently.
 
 Press **L3 + R3 together** to pause and open the cheats menu. **No Hits** protects shield and armor. **No Deaths** allows damage down to one point of armor. Both start off at launch. Use the D-pad to choose, Cross to toggle and Circle to resume.
 
 A high score opens the on-screen keyboard. Use the D-pad and Cross to type, Triangle for a space, Square to erase and Options to save. Circle skips the entry if the game mode allows it.
+
+### Test high-score entry in Episode 1
+
+Start a fresh single-player game in Episode 1. In flight, press **L3 + R3**, move down to **Level**, leave **High Score** selected and press **Cross**. This raises cash to at least 100,000 and jumps to the episode ending. Advance the ending text with Cross. A score above the current third-place score opens the keyboard. **Options** enters the name in the regular score table. **Circle** skips the entry.
+
+On the same Level row, Left and Right also select Tyrian, Asteroid 1 or Mines. Cross starts the selected level.
+
+### Name a saved game in 0.06
+
+In Full Game mode, open **Options → Save Game** from the between-level Game Menu and choose a save slot. Use the D-pad and Cross to enter up to 14 characters. Triangle inserts a space, Square erases, Options writes the save, and Circle cancels. Selecting an occupied slot starts with its existing name.
 
 ### Default controls
 

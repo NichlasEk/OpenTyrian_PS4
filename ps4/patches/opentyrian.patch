@@ -268,7 +268,148 @@
  
  				fade_black(15);
  				JE_loadPic(VGAScreen, 2, false);
-@@ -3464,14 +3337,18 @@
+@@ -2794,10 +2667,6 @@
+ 
+ void JE_operation(JE_byte slot)
+ {
+-	JE_byte flash;
+-	char stemp[21];
+-	char tempStr[51];
+-
+ 	if (!performSave)
+ 	{
+ 		if (saveFiles[slot-1].level > 0)
+@@ -2809,121 +2678,14 @@
+ 	}
+ 	else if (slot % 11 != 0)
+ 	{
+-		strcpy(stemp, "              ");
+-		memcpy(stemp, saveFiles[slot-1].name, strlen(saveFiles[slot-1].name));
+-		temp = strlen(stemp);
+-		while (stemp[temp-1] == ' ' && --temp);
+-
+-		flash = 8 * 16 + 10;
+-
+-		JE_barShade(VGAScreen, 65, 55, 255, 155);
+-
+-		SDL_StartTextInput();
+-
+-		bool quit = false;
+-		while (!quit)
+-		{
+-			setFrameCount(1);
+-
+-			blit_sprite(VGAScreen, 50, 50, OPTION_SHAPES, 35);  // message box
+-
+-			JE_textShade(VGAScreen, 60, 55, miscText[1-1], 11, 4, DARKEN);
+-			JE_textShade(VGAScreen, 70, 70, levelName, 11, 4, DARKEN);
+-
+-			int text_x = 54 + 45 - (JE_textWidth(miscText[9], FONT_SHAPES) / 2);
+-			JE_outTextAdjust(VGAScreen, text_x, 128, miscText[9], 15, -5, FONT_SHAPES, true);
+-
+-			text_x = 149 + 45 - (JE_textWidth(miscText[10], FONT_SHAPES) / 2);
+-			JE_outTextAdjust(VGAScreen, text_x, 128, miscText[10], 15, -5, FONT_SHAPES, true);
+-
+-			// TODO: Rework this so that cursor blink timing is independent of input.
+-			while (true)
+-			{
+-				flash = (flash == 8 * 16 + 10) ? 8 * 16 + 2 : 8 * 16 + 10;
+-				temp3 = (temp3 == 6) ? 2 : 6;
+-
+-				strcpy(tempStr, miscText[2-1]);
+-				strncat(tempStr, stemp, temp);
+-				JE_outText(VGAScreen, 65, 89, tempStr, 8, 3);
+-				tempW = 65 + JE_textWidth(tempStr, TINY_FONT);
+-				JE_barShade(VGAScreen, tempW + 2, 90, tempW + 6, 95);
+-				fill_rectangle_xy(VGAScreen, tempW + 1, 89, tempW + 5, 94, flash);
+-
+-				for (int i = 0; i < 14; i++)
+-				{
+-					JE_mouseStart();
+-					JE_showVGA();
+-					JE_mouseReplace();
+-
+-					waitUntilElapsed();
+-
+-					if (hasInput(INPUT_NO_MOTION))
+-						break;
+-
+-					setFrameCount(1);
+-				}
+-
+-				if (hasInput(INPUT_NO_MOTION))
+-					break;
+-			}
+-
+-			MouseInput mouseInput;
+-			KeyboardInput keyboardInput;
+-
+-			if (mouseGetInput(INPUT_NO_MOTION, &mouseInput))
+-			{
+-				if (mouseInput.x > 56 && mouseInput.x < 142 &&
+-				    mouseInput.y > 123 && mouseInput.y < 149)
+-				{
+-					quit = true;
+-					JE_saveGame(slot, stemp);
+-					JE_playSampleNum(S_SELECT);
+-				}
+-				else if (mouseInput.x > 151 && mouseInput.x < 237 &&
+-				         mouseInput.y > 123 && mouseInput.y < 149)
+-				{
+-					quit = true;
+-					JE_playSampleNum(S_SPRING);
+-				}
+-			}
+-			else if (keyboardGetInput(&keyboardInput))
+-			{
+-				switch (keyboardInput.scancode)
+-				{
+-					case SDL_SCANCODE_BACKSPACE:
+-					case SDL_SCANCODE_DELETE:
+-						if (temp > 0)
+-						{
+-							temp -= 1;
+-							stemp[temp] = ' ';
+-							JE_playSampleNum(S_CLICK);
+-						}
+-						break;
+-					case SDL_SCANCODE_ESCAPE:
+-						quit = true;
+-						JE_playSampleNum(S_SPRING);
+-						break;
+-					case SDL_SCANCODE_RETURN:
+-						quit = true;
+-						JE_saveGame(slot, stemp);
+-						JE_playSampleNum(S_SELECT);
+-						break;
+-					default:
+-						break;
+-				}
+-
+-				const Uint8 ch = keyboardInput.ch;
+-				if ((ch == ' ' || fontMap[ch] != -1) &&
+-				    temp < 14)
+-				{
+-					stemp[temp] = ch;
+-					temp += 1;
+-					JE_playSampleNum(S_CURSOR);
+-				}
+-			}
+-		}
+-
+-		SDL_StopTextInput();
++		char name[15];
++		if (orbis_save_name(name, saveFiles[slot-1].name, slot))
++		{
++			JE_saveGame(slot, name);
++			JE_playSampleNum(S_SELECT);
++		}
++		else
++			JE_playSampleNum(S_SPRING);
+ 	}
+ }
+ 
+@@ -3464,14 +3226,18 @@
  			}
  		}
  	}
@@ -314,3 +455,43 @@
  			{
  				temp -= this_player->armor;
  				this_player->armor = 0;
+--- tyrian2.c
++++ tyrian2.c
+@@ -642,6 +642,7 @@
+ 	   the loadmap function. */
+ 
+ start_level:
++	orbis_level_select_available = 0;
+ 
+ 	keyboardClearInput();
+ 	mouseClearInput();
+@@ -681,7 +682,14 @@
+ 
+ 	difficultyLevel = oldDifficultyLevel;   /*Return difficulty to normal*/
+ 
+-	if (!play_demo)
++	if (orbis_level_section)
++	{
++		mainLevel = orbis_level_section;
++		if (mainLevel == ORBIS_EP1_END && player[0].cash < 100000)
++			player[0].cash = 100000;
++		orbis_level_section = 0;
++	}
++	else if (!play_demo)
+ 	{
+ 		if ((!all_players_dead() || normalBonusLevelCurrent || bonusLevelCurrent) && !playerEndLevel)
+ 		{
+@@ -1076,7 +1084,13 @@
+ 	BKwrap2 = BKwrap2to = &megaData2.mainmap[1][0];
+ 	BKwrap3 = BKwrap3to = &megaData3.mainmap[1][0];
+ 
++orbis_level_select_available = episodeNum == 1 && initial_episode_num == 1 &&
++		!gameHasRepeated && !twoPlayerMode && !play_demo && !record_demo &&
++		!isNetworkGame && !constantPlay;
++
+ level_loop:
++	if (orbis_level_section)
++		goto start_level;
+ 
+ 	//tempScreenSeg = game_screen; /* side-effect of game_screen */
+ 
