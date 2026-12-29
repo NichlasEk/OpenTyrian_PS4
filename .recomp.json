@@ -1,0 +1,28 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Tyrian",
+  "system": "PC (DOS)",
+  "type": "port",
+  "project": "OpenTyrian_PS4",
+  "status": "released",
+  "targets": [
+    "PS4"
+  ],
+  "maintainers": [
+    {
+      "name": "NichlasEk",
+      "link": "https://github.com/NichlasEk"
+    }
+  ],
+  "notes": "The PS4 launcher supports Tyrian 2.1 and Tyrian 2000. A separate runtime package accepts local game data.",
+  "links": [
+    {
+      "label": "Releases",
+      "url": "https://github.com/NichlasEk/OpenTyrian_PS4/releases"
+    }
+  ],
+  "toolchain": "OpenTyrian",
+  "original": {
+    "revision": "2.1"
+  }
+}
